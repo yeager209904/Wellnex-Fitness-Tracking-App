@@ -4,7 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 
  
 export const config={
-    platform: 'com.jsm.WellNex',
+    platform: 'com.anonymous.testt',
     endpoint: process.env.EXPO_PUBLIC_APPWRITE_ENDPOINT,
     projectid: process.env.EXPO_PUBLIC_APPWRITE_PROJECT_ID,
 };

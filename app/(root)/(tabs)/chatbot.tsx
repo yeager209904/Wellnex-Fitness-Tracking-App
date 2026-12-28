@@ -15,7 +15,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { ID } from "react-native-appwrite";
 import { databases } from "@/lib/appwrite";
-import { FASTAPI_URL, DATABASE_ID, COLLECTION_ID } from "@env";
+import { FASTAPI_URL, DATABASE_ID, COLLECTION_ID } from "@/lib/env";
 
 export default function ChatScreen() {
   const [messages, setMessages] = useState<

@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { 
   ROUTINES_DATABASE_ID,
   ROUTINES_COLLECTION_ID
-} from "@env";
+} from "@/lib/env";
 import "../../global.css";
 
 export default function Index() {

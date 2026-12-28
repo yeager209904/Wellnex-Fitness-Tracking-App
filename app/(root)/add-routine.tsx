@@ -19,7 +19,7 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 import {
   ROUTINES_DATABASE_ID,
   ROUTINES_COLLECTION_ID,
-} from "@env";
+} from "@/lib/env";
 import "./../global.css";
 
 type Routine = {

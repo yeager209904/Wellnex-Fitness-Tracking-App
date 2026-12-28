@@ -23,7 +23,7 @@ import images from "@/constants/images";
 import {
   MEASURE_DATABASE_ID,
   MEASURE_COLLECTION_ID,
-} from "@env";
+} from "@/lib/env";
 
 type MeasurementKeys = "Weight" | "Height" | "Chest" | "Waist" | "Hips";
 type Measurements = Record<MeasurementKeys, string>;
