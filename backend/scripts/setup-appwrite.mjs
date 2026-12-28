@@ -8,7 +8,7 @@ try {
     log: console.log,
   });
   console.log("Backend schema ready in database " + result.databaseId + ".");
-  console.log("Configure Google OAuth and application platforms using docs/appwrite-setup.md.");
+  console.log("Configure Google OAuth and application platforms using backend/README.md.");
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Appwrite setup failed.");
   process.exitCode = 1;

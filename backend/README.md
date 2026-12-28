@@ -15,11 +15,11 @@ Every collection has a userId index. Document security is enabled. Collection pe
 
 ## Create the database resources
 
-Use Node.js 20.6 or newer. Copy `.env.example` to `.env.local` in the project root.
+Use Node.js 20.6 or newer. Copy `frontend/.env.example` to `frontend/.env.local`.
 
 In the Appwrite Console for this project, create a temporary server API key. Enable the read and write scopes for databases, tables or collections, columns or attributes, and indexes. The current Console uses `databases.read`, `databases.write`, `tables.read`, `tables.write`, `columns.read`, `columns.write`, `indexes.read`, and `indexes.write`. Older installations may label these collections and attributes. Document and user administration scopes are not required.
 
-Create `.env.appwrite.local` in the project root containing the key locally.
+Copy `backend/.env.example` to `backend/.env.local` and enter the key locally.
 
 ```dotenv
 APPWRITE_API_KEY=your_temporary_server_key
@@ -30,7 +30,7 @@ Both local files are ignored by Git. The key must stay out of Expo's EXPO_PUBLIC
 From the repository root, run the following command.
 
 ```sh
-node --env-file=.env.local --env-file=.env.appwrite.local scripts/setup-appwrite.mjs
+node --env-file=frontend/.env.local --env-file=backend/.env.local backend/scripts/setup-appwrite.mjs
 ```
 
 The script uses the credentials locally, creates missing resources, waits for attributes and indexes, and checks existing definitions. It stops on incompatible existing schemas or permissions. It never deletes documents or changes an existing collection's permissions. Rerun it after fixing a reported problem. When finished, revoke the temporary key in Appwrite.
@@ -49,13 +49,14 @@ Use the [Appwrite OAuth guide](https://appwrite.io/docs/products/auth/oauth2) fo
 
 ## Register the app platform
 
-Register an Android platform with package `com.anonymous.testt`, matching `app.json` and the native Android project. The Appwrite client in this branch uses that same package. Register a web platform for localhost if testing in a browser, and the production hostname when deploying web. iOS requires its actual bundle identifier to be configured before registering the Apple platform.
+Register an Android platform with package `com.anonymous.testt`, matching `frontend/app.json` and the native Android project. The Appwrite client in this branch uses that same package. Register a web platform for localhost if testing in a browser, and the production hostname when deploying web. iOS requires its actual bundle identifier to be configured before registering the Apple platform.
 
 The app uses the Expo scheme `myapp`. Test Google login with a native development build so the browser can return to the app.
 
-After creating `.env.local`, restart Expo with its cache cleared.
+From `frontend/`, restart Expo after creating `frontend/.env.local`.
 
 ```sh
+cd frontend
 npx expo start --clear
 ```
 
