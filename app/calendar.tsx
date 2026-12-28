@@ -10,7 +10,7 @@ import { Query } from "react-native-appwrite";
 import {
   CALENDAR_DATABASE_ID,
   CALENDAR_COLLECTION_ID,
-} from "@env";
+} from "@/lib/env";
 
 const CalendarScreen = () => {
   const { user } = useGlobalContext();
