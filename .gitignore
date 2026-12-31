@@ -39,3 +39,9 @@ app-example
 
 # Local Appwrite and Expo configuration
 .env
+
+# Generated prediction artifacts and downloaded datasets
+backend/prediction/artifacts/
+backend/prediction/data/
+__pycache__/
+*.pyc

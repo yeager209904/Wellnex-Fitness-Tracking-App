@@ -25,6 +25,9 @@ const Index = () => {
         <TouchableOpacity onPress={handlePress} style={styles.button}>
           <Text style={styles.buttonText}>Get Started</Text>
         </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.push("/predict")} style={[styles.button, { backgroundColor: "#333" }]} accessibilityRole="button">
+          <Text style={styles.buttonText}>Try strength prediction</Text>
+        </TouchableOpacity>
       </View>
     </ImageBackground>
   );

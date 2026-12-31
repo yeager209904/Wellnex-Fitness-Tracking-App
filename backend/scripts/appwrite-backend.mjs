@@ -20,7 +20,7 @@ export async function provisionAppwrite({
   const schemas = [
     { id: "routines", fields: [
       userId, { key: "name", type: "string", size: 128 },
-      { key: "exercises", type: "string", size: 16000 },
+      { key: "exercises", type: "string", size: 8000 },
     ] },
     { id: "calendar", fields: [
       userId, { key: "date", type: "string", size: 10 },
@@ -34,7 +34,7 @@ export async function provisionAppwrite({
     ] },
     { id: "chat_sessions", fields: [
       userId, { key: "sessionId", type: "string", size: 36 },
-      { key: "messages", type: "string", size: 30000 },
+      { key: "messages", type: "string", size: 8000 },
       { key: "createdAt", type: "string", size: 32 },
     ] },
   ];
@@ -50,13 +50,22 @@ export async function provisionAppwrite({
     });
     const data = await response.json();
     if (!response.ok) {
-      const error = new Error(`Appwrite ${response.status} at ${path}. Check project, API-key scopes, and resource configuration in the Console.`);
+      const detail = [data.type, data.message]
+        .filter((value) => typeof value === "string")
+        .join(" - ")
+        .split(apiKey).join("[REDACTED]");
+      const error = new Error(`Appwrite ${response.status} during ${method} ${path}. ${detail || "No error details returned."}`);
       error.status = response.status;
       throw error;
     }
     return data;
   }
   async function ensure(path, body, resourcePath) {
+    try {
+      return await request(resourcePath);
+    } catch (error) {
+      if (error.status !== 404) throw error;
+    }
     try {
       await request(path, "POST", body);
     } catch (error) {

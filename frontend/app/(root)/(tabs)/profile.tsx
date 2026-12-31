@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Alert,
   TextInput,
-  Dimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
@@ -16,7 +15,7 @@ import { useGlobalContext } from "@/lib/global-provider";
 import { useRouter } from "expo-router";
 import icons from "@/constants/icons";
 import { Routine } from "@/lib/global-provider";
-import { BarChart } from "react-native-chart-kit";
+import PredictionCard from "@/components/PredictionCard";
 import "../../global.css";
 import { Ionicons } from '@expo/vector-icons';
 
@@ -24,14 +23,6 @@ const Profile = () => {
   const { user, logout, routines } = useGlobalContext();
   const router = useRouter();
   const [profileImage, setProfileImage] = useState(user?.avatar);
-  const [squatWeight, setSquatWeight] = useState("");
-  const [benchWeight, setBenchWeight] = useState("");
-  const [deadliftWeight, setDeadliftWeight] = useState("");
-  const [predictions, setPredictions] = useState<{
-    squat: number | null;
-    bench: number | null;
-    deadlift: number | null;
-  }>({ squat: null, bench: null, deadlift: null });
 
   useEffect(() => {
     const loadImage = async () => {
@@ -87,84 +78,9 @@ const Profile = () => {
     });
   };
 
-  const handlePredict = async (squat: string, bench: string, deadlift: string) => {
-    const squatNum = parseFloat(squat);
-    const benchNum = parseFloat(bench);
-    const deadliftNum = parseFloat(deadlift);
-
-    if (isNaN(squatNum) || isNaN(benchNum) || isNaN(deadliftNum)) {
-      Alert.alert("Error", "Please enter valid numbers for all weights.");
-      return;
-    }
-
-    try {
-      const response = await fetch("https://wellnex-backend.onrender.com/predict", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          Squat1Kg: squatNum,
-          Bench1Kg: benchNum,
-          Deadlift1Kg: deadliftNum,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to get prediction");
-      }
-
-      const data = await response.json();
-      if (
-        data.Best3SquatKg !== undefined &&
-        data.Best3BenchKg !== undefined &&
-        data.Best3DeadliftKg !== undefined
-      ) {
-        setPredictions({
-          squat: data.Best3SquatKg,
-          bench: data.Best3BenchKg,
-          deadlift: data.Best3DeadliftKg,
-        });
-      } else {
-        Alert.alert("Error", "Incomplete prediction data received.");
-      }
-    } catch (error) {
-      console.error("Error during prediction:", error);
-      Alert.alert("Error", "Something went wrong. Please try again.");
-    }
-  };
-
-  const getAdjustedDeadlift = () => {
-    if (predictions.deadlift === null) return 0;
-    const baseDeadlift = parseFloat(deadliftWeight);
-    const predictedDeadlift = predictions.deadlift;
-    return predictedDeadlift < baseDeadlift ? predictedDeadlift * 1.12 : predictedDeadlift;
-  };
-
-  const adjustedDeadlift = getAdjustedDeadlift();
-
-  // Predicted dataset is first to correctly set the y-axis range.
-  const chartData = {
-    labels: ["Squat", "Bench", "Deadlift"],
-    datasets: [
-      {
-        data: [predictions.squat || 0, predictions.bench || 0, adjustedDeadlift],
-        color: (opacity = 1) => `rgba(220, 38, 38, ${opacity})`,
-      },
-      {
-        data: [
-          parseFloat(squatWeight) || 0,
-          parseFloat(benchWeight) || 0,
-          parseFloat(deadliftWeight) || 0,
-        ],
-        color: (opacity = 1) => `rgba(0, 255, 0, ${opacity})`,
-      },
-    ],
-    legend: ["Predicted", "Base"],
-  };
-
   return (
     <SafeAreaView className="flex-1 bg-black">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 30 }}>
       {/* Header and Profile (static) */}
       <View className="px-7">
         <View className="flex-row items-center justify-between mt-5">
@@ -189,98 +105,8 @@ const Profile = () => {
         </View>
       </View>
 
-      {/* Compressed Prediction Section */}
-      <View className="mt-5 px-5" style={{ maxHeight: 170 }}>
-        <ScrollView showsVerticalScrollIndicator={true}>
-          <View className="w-full border border-gray-600 rounded-lg p-3">
-            <Text className="text-lg font-rubik-bold text-white mb-3">Predict Next Weight</Text>
-            <View className="mb-3">
-              <Text className="text-base text-white mb-1">Squat Weight (kg)</Text>
-              <TextInput
-                className="bg-gray-800 text-white p-2 rounded"
-                placeholder="Enter weight"
-                placeholderTextColor="#888"
-                value={squatWeight}
-                onChangeText={setSquatWeight}
-                keyboardType="numeric"
-              />
-            </View>
-            <View className="mb-3">
-              <Text className="text-base text-white mb-1">Bench Press Weight (kg)</Text>
-              <TextInput
-                className="bg-gray-800 text-white p-2 rounded"
-                placeholder="Enter weight"
-                placeholderTextColor="#888"
-                value={benchWeight}
-                onChangeText={setBenchWeight}
-                keyboardType="numeric"
-              />
-            </View>
-            <View className="mb-3">
-              <Text className="text-base text-white mb-1">Deadlift Weight (kg)</Text>
-              <TextInput
-                className="bg-gray-800 text-white p-2 rounded"
-                placeholder="Enter weight"
-                placeholderTextColor="#888"
-                value={deadliftWeight}
-                onChangeText={setDeadliftWeight}
-                keyboardType="numeric"
-              />
-            </View>
-            <TouchableOpacity
-              className="bg-red-600 p-2 rounded"
-              onPress={() => handlePredict(squatWeight, benchWeight, deadliftWeight)}
-            >
-              <Text className="text-white text-center text-sm">Get Prediction</Text>
-            </TouchableOpacity>
-            {predictions.squat !== null && (
-              <Text className="text-white mt-2 text-sm">
-                Predicted Squat: {predictions.squat.toFixed(2)} kg
-              </Text>
-            )}
-            {predictions.bench !== null && (
-              <Text className="text-white mt-2 text-sm">
-                Predicted Bench: {predictions.bench.toFixed(2)} kg
-              </Text>
-            )}
-            {predictions.deadlift !== null && (
-              <Text className="text-white mt-2 text-sm">
-                Predicted Deadlift: {adjustedDeadlift.toFixed(2)} kg
-              </Text>
-            )}
-            {(predictions.squat !== null ||
-              predictions.bench !== null ||
-              predictions.deadlift !== null) && (
-              <View className="mt-3">
-                <Text className="text-base font-rubik-bold text-white mb-2">
-                  Weights Comparison Chart
-                </Text>
-                <BarChart
-                  data={chartData}
-                  width={Dimensions.get("window").width - 60}
-                  height={150}
-                  yAxisLabel=""
-                  yAxisSuffix=" kg"
-                  chartConfig={{
-                    backgroundColor: "#000",
-                    backgroundGradientFrom: "#000",
-                    backgroundGradientTo: "#000",
-                    decimalPlaces: 0,
-                    color: (opacity = 1) => `rgba(255, 80, 80, ${opacity})`,
-                    labelColor: (opacity = 1) => `rgba(255, 255, 255, ${opacity})`,
-                    style: { borderRadius: 16 },
-                    barPercentage: 0.5,
-                  }}
-                  style={{
-                    marginVertical: 8,
-                    borderRadius: 16,
-                  }}
-                  withCustomBarColorFromData={true}
-                />
-              </View>
-            )}
-          </View>
-        </ScrollView>
+      <View className="mt-5 px-5">
+        <PredictionCard key={user?.$id || "guest"} ownerId={user?.$id} />
       </View>
 
       {/* Dashboard Section (static) */}
@@ -338,6 +164,7 @@ const Profile = () => {
           <Text className="text-lg font-rubik-bold text-white">Logout</Text>
         </TouchableOpacity>
       </View>
+      </ScrollView>
     </SafeAreaView>
   );
 };

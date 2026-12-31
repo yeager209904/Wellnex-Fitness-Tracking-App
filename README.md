@@ -25,4 +25,17 @@ From the repository root, run the following command after configuring those loca
 node --env-file=frontend/.env.local --env-file=backend/.env.local backend/scripts/setup-appwrite.mjs
 ```
 
-The setup requires Node.js 20.6 or newer. Appwrite resources have not yet been provisioned. The chatbot and prediction APIs are separate services whose source code is not present in this repository.
+The setup requires Node.js 20.6 or newer. The Appwrite database and four collections have been provisioned in the configured project. Login configuration is deferred.
+
+## Prediction development
+
+The welcome screen offers strength forecasting and goal planning without login. Configure the new forecast endpoint after training and deployment. See [forecast training and API](backend/prediction/README.md). Browser video analysis is available from the prediction screen. Native video analysis remains pending.
+
+Run the dependency-free prediction, planning, and tracking tests with Node.js 22.
+
+```sh
+cd frontend
+npm run test:prediction
+```
+
+Forecast model training, evaluation, and API deployment are separate steps. The existing chatbot service remains separate.
