@@ -27,7 +27,7 @@ createServer(async (request, response) => {
   try {
     const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
     const filename = resolve(root, "." + path);
-    const candidates = extname(filename) ? [filename] : [resolve(filename, "index.html"), filename + ".html"];
+    const candidates = extname(filename) ? [filename] : [resolve(filename, "index.html"), filename + ".html", resolve(root, "index.html")];
     for (const candidate of candidates) {
       const local = relative(root, candidate);
       if (local === ".." || local.startsWith(".." + sep) || isAbsolute(local)) continue;

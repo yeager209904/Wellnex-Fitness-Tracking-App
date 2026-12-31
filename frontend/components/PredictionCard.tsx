@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { strength } from "@/lib/strength-theme";
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View, StyleSheet } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LiftFields, Lifts, parsePRs, requestPrediction } from "@/lib/prediction";
@@ -14,7 +16,10 @@ const endpoint = process.env.EXPO_PUBLIC_FORECAST_API_URL;
 const evaluatedMonths = model && !endpoint ? Object.keys(model.horizons).map(Number).sort((a, b) => a - b) : [];
 const availableMonths = evaluatedMonths.length ? evaluatedMonths : [1, 2, 3, 4, 5, 6, 9, 12];
 
-export default function PredictionCard({ ownerId = "guest" }: { ownerId?: string }) {
+type Mode = "forecast" | "plan";
+
+export default function PredictionCard({ ownerId = "guest", initialMode = "forecast" }: { ownerId?: string; initialMode?: Mode }) {
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [fields, setFields] = useState<LiftFields>(empty);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,86 +84,193 @@ export default function PredictionCard({ ownerId = "guest" }: { ownerId?: string
     }
   };
 
+  const startPlan = () => {
+    setMode("plan");
+    try {
+      setPlanningPRs(parsePRs(fields));
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Check your PRs.");
+    }
+  };
+
   const max = result ? Math.max(...Object.values(result.current), ...Object.values(result.predicted)) : 1;
+  const showTotal = result?.evaluation?.every((entry) => entry.model !== "baseline");
   return (
     <View style={styles.card}>
-      <Text style={styles.heading}>Strength prediction</Text>
-      <Text style={styles.note}>Enter your current personal records in kilograms.</Text>
-      {liftKeys.map((key) => (
-        <View key={key} style={styles.field}>
-          <Text style={styles.text}>{names[key]} PR (kg)</Text>
-          <TextInput accessibilityLabel={`${names[key]} PR in kilograms`} style={styles.input}
-            value={fields[key]} keyboardType="decimal-pad" placeholder="Enter PR" placeholderTextColor="#888"
-            editable={ready && !busy} onChangeText={(value) => {
-              setFields((prev) => ({ ...prev, [key]: value })); setResult(null); setPlanningPRs(null); setError("");
-            }} />
-        </View>
-      ))}
-      <Text style={styles.text}>How far ahead would you like to estimate?</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
-        {availableMonths.map((value) => <TouchableOpacity key={value} disabled={busy}
-          accessibilityRole="button" accessibilityState={{ selected: value === months }}
-          style={{ padding: 10, borderRadius: 8, backgroundColor: value === months ? "#b91c1c" : "#333" }}
-          onPress={() => { setMonths(value); setResult(null); setError(""); }}>
-          <Text style={styles.text}>{value === 12 ? "1 year" : `${value} mo`}</Text>
-        </TouchableOpacity>)}
+      <View style={styles.tabs}>
+        {(["forecast", "plan"] as const).map((view) => (
+          <TouchableOpacity key={view} accessibilityRole="button" accessibilityState={{ selected: mode === view }}
+            disabled={busy} style={[styles.tab, mode === view && styles.tabSelected]}
+            onPress={() => { setMode(view); setError(""); }}>
+            <Ionicons name={view === "forecast" ? "trending-up-outline" : "calendar-outline"} size={18}
+              color={mode === view ? strength.accent : strength.muted} />
+            <Text style={[styles.tabText, mode === view && styles.tabTextSelected]}>{view === "forecast" ? "Forecast" : "Goal plan"}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
-      {model && !endpoint && <Text style={styles.note}>Forecasts run on this device. Your PRs stay here.</Text>}
-      {!model && !endpoint && <Text style={styles.note}>Forecasting is available in the browser preview with a model. You can still plan your target lifts here.</Text>}
-      <TouchableOpacity accessibilityRole="button" disabled={!ready || busy} onPress={predict}
-        style={[styles.button, (!ready || busy) && styles.disabled]}>
-        {busy ? <ActivityIndicator color="white" /> : <Text style={styles.buttonText}>Get prediction</Text>}
-      </TouchableOpacity>
-      {busy && endpoint && <Text style={styles.note}>Waiting for the prediction service.</Text>}
+
+      <View style={styles.intro}>
+        <Text accessibilityRole="header" style={styles.heading}>{mode === "forecast" ? "Strength forecast" : "Plan a lifting goal"}</Text>
+        <Text style={styles.note}>Enter the heaviest single rep you've completed for each lift.</Text>
+      </View>
+
+      <View style={styles.inputPanel}>
+        {liftKeys.map((key, index) => (
+          <View key={key} style={[styles.inputRow, index > 0 && styles.divider]}>
+            <Text style={styles.inputLabel}>{names[key]}</Text>
+            <View style={styles.inputBox}>
+              <TextInput accessibilityLabel={names[key] + " PR in kilograms"} style={styles.input} value={fields[key]}
+                keyboardType="decimal-pad" placeholder="0.0" placeholderTextColor={strength.muted}
+                editable={ready && !busy} onChangeText={(value) => {
+                  setFields((prev) => ({ ...prev, [key]: value }));
+                  setResult(null);
+                  setPlanningPRs(null);
+                  setError("");
+                }} />
+              <Text style={styles.unit}>kg</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+
+      {mode === "forecast" ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Forecast timeline</Text>
+          <View style={styles.timeline}>
+            {availableMonths.map((value) => (
+              <TouchableOpacity key={value} disabled={busy} accessibilityRole="button"
+                accessibilityState={{ selected: value === months }}
+                style={[styles.chip, value === months && styles.chipSelected]}
+                onPress={() => { setMonths(value); setResult(null); setError(""); }}>
+                <Text style={[styles.chipText, value === months && styles.chipTextSelected]}>{value === 12 ? "1 year" : value + " mo"}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Get prediction" disabled={!ready || busy}
+            onPress={predict} style={[styles.button, (!ready || busy) && styles.disabled]}>
+            {busy ? <ActivityIndicator color={strength.ink} /> : (
+              <>
+                <Text style={styles.buttonText}>Get prediction</Text>
+                <Ionicons name="arrow-forward" size={20} color={strength.ink} />
+              </>
+            )}
+          </TouchableOpacity>
+          {busy && endpoint && <Text style={styles.note}>Waiting for the prediction service.</Text>}
+          {!model && !endpoint && <Text style={styles.note}>Forecasting needs a bundled model or a configured API. You can still build a goal plan.</Text>}
+        </View>
+      ) : (
+        !planningPRs && (
+          <TouchableOpacity accessibilityRole="button" onPress={startPlan} disabled={!ready}
+            style={[styles.button, !ready && styles.disabled]}>
+            <Text style={styles.buttonText}>Use these PRs</Text>
+            <Ionicons name="arrow-forward" size={20} color={strength.ink} />
+          </TouchableOpacity>
+        )
+      )}
+
       {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {!!storageError && <Text style={styles.note}>{storageError}</Text>}
-      <TouchableOpacity accessibilityRole="button" style={[styles.button, { marginTop: 12, backgroundColor: "#333" }]}
-        disabled={!ready || busy} onPress={() => {
-          try { setPlanningPRs(parsePRs(fields)); setError(""); }
-          catch (err) { setError(err instanceof Error ? err.message : "Check your PRs."); }
-        }}><Text style={styles.buttonText}>Plan my target lifts</Text></TouchableOpacity>
-      {planningPRs && <GoalPlanner current={planningPRs} />}
-      {result && (
-        <View style={styles.results}>
-          <Text style={styles.heading}>Experimental {months}-month estimates</Text>
+      {mode === "plan" && planningPRs && <GoalPlanner current={planningPRs} />}
+      {mode === "forecast" && result && (
+        <View style={styles.section}>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>Experimental {months}-month estimates</Text>
+          {showTotal && (
+            <View style={styles.totalCard}>
+              <Text style={styles.totalLabel}>Estimated powerlifting total</Text>
+              <Text style={styles.totalAmount}>{liftKeys.reduce((sum, key) => sum + result.predicted[key], 0).toFixed(1)} kg</Text>
+              <Text style={styles.note}>Current total {liftKeys.reduce((sum, key) => sum + result.current[key], 0).toFixed(1)} kg</Text>
+            </View>
+          )}
           {liftKeys.map((key, index) => {
             const evaluation = result.evaluation?.[index];
+            const referenceOnly = evaluation?.model === "baseline";
             return (
-              <View key={key} style={styles.field}>
-                <Text style={styles.text}>{names[key]}</Text>
-                <Text style={styles.text}>Current {result.current[key].toFixed(2)} kg</Text>
-                <View style={[styles.bar, { width: `${result.current[key] / max * 100}%`, backgroundColor: "#777" }]} />
-                {evaluation?.model === "baseline" ? (
-                  <Text style={styles.note}>Your current PR is the reference at this timeline. The tested models did not improve on that baseline.</Text>
+              <View key={key} style={styles.resultCard}>
+                <View style={styles.resultHeader}>
+                  <Text style={styles.inputLabel}>{names[key]}</Text>
+                  {!referenceOnly && <Text style={styles.delta}>{result.predicted[key] >= result.current[key] ? "+" : ""}{(result.predicted[key] - result.current[key]).toFixed(1)} kg</Text>}
+                </View>
+                <View style={styles.comparison}>
+                  <Text style={styles.note}>Current PR</Text>
+                  <Text style={styles.value}>{result.current[key].toFixed(1)} kg</Text>
+                </View>
+                <View style={styles.track}>
+                  <View style={[styles.bar, { width: (result.current[key] / max * 100 + "%") as `${number}%`, backgroundColor: strength.muted }]} />
+                </View>
+                {referenceOnly ? (
+                  <Text style={styles.note}>Current PR used as the reference at this timeline.</Text>
                 ) : (
                   <>
-                    <Text style={styles.text}>Estimate {result.predicted[key].toFixed(2)} kg</Text>
-                    <View style={[styles.bar, { width: `${result.predicted[key] / max * 100}%`, backgroundColor: "#dc2626" }]} />
-                    <Text style={styles.note}>Difference {(result.predicted[key] - result.current[key]).toFixed(2)} kg</Text>
-                    {evaluation && <Text style={styles.note}>Average error in held-out competition results was {evaluation.testMaeKg.toFixed(1)} kg.</Text>}
+                    <View style={styles.comparison}>
+                      <Text style={styles.note}>Model estimate</Text>
+                      <Text style={[styles.value, styles.accent]}>{result.predicted[key].toFixed(1)} kg</Text>
+                    </View>
+                    <View style={styles.track}>
+                      <View style={[styles.bar, { width: (result.predicted[key] / max * 100 + "%") as `${number}%`, backgroundColor: strength.accent }]} />
+                    </View>
+                    {evaluation && <Text style={styles.note}>Average error in held-out meets was {evaluation.testMaeKg.toFixed(1)} kg.</Text>}
                   </>
                 )}
               </View>
             );
           })}
-          <Text style={styles.note}>The model estimates future competition PRs. Individual gym progress can differ.</Text>
+          <Text style={styles.note}>These estimates use competition results. Individual gym progress can differ.</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={startPlan} style={styles.secondary}>
+            <Text style={styles.secondaryText}>Plan my target lifts</Text>
+            <Ionicons name="arrow-forward" size={18} color={strength.accent} />
+          </TouchableOpacity>
         </View>
+      )}
+      {mode === "forecast" && !result && (
+        <TouchableOpacity accessibilityRole="button" disabled={!ready || busy} onPress={startPlan} style={styles.secondary}>
+          <Text style={styles.secondaryText}>Plan my target lifts</Text>
+          <Ionicons name="arrow-forward" size={18} color={strength.accent} />
+        </TouchableOpacity>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderColor: "#555", borderRadius: 12, padding: 16 },
-  heading: { color: "white", fontSize: 21, fontWeight: "bold", marginBottom: 10 },
-  text: { color: "white", fontSize: 16, marginBottom: 6 },
-  note: { color: "#bbb", fontSize: 14, lineHeight: 21, marginBottom: 10 },
-  field: { marginBottom: 16 },
-  input: { backgroundColor: "#222", color: "white", padding: 12, borderRadius: 8, marginTop: 4 },
-  button: { backgroundColor: "#dc2626", padding: 14, borderRadius: 8, alignItems: "center" },
-  buttonText: { color: "white", fontWeight: "bold", fontSize: 16 },
-  disabled: { opacity: 0.5 },
-  error: { color: "#ff8585", marginTop: 12, fontSize: 15 },
-  results: { marginTop: 24 },
-  bar: { height: 10, borderRadius: 3, marginBottom: 8 },
+  card: { gap: 16 },
+  tabs: { flexDirection: "row", padding: 4, backgroundColor: strength.surface, borderRadius: 14, borderColor: strength.border, borderWidth: 1, gap: 4 },
+  tab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, borderRadius: 10, paddingHorizontal: 6 },
+  tabSelected: { backgroundColor: strength.accentSoft },
+  tabText: { color: strength.muted, fontFamily: "Rubik-Medium", flexShrink: 1 },
+  tabTextSelected: { color: strength.accent },
+  intro: { gap: 7, paddingTop: 3 },
+  heading: { color: strength.text, fontFamily: "Rubik-Bold", fontSize: 31, lineHeight: 36, letterSpacing: -0.7 },
+  section: { gap: 11 },
+  sectionTitle: { color: strength.text, fontFamily: "Rubik-Bold", fontSize: 18 },
+  note: { color: strength.muted, fontSize: 13, lineHeight: 19 },
+  inputPanel: { backgroundColor: strength.surface, borderColor: strength.border, borderWidth: 1, borderRadius: 15, paddingHorizontal: 13 },
+  inputRow: { minHeight: 65, paddingVertical: 9, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  divider: { borderTopWidth: 1, borderTopColor: strength.border },
+  inputLabel: { color: strength.text, fontFamily: "Rubik-Medium", fontSize: 16, flexShrink: 1 },
+  inputBox: { flexDirection: "row", alignItems: "center", flexBasis: 116, minHeight: 44, backgroundColor: strength.input, borderColor: strength.border, borderWidth: 1, borderRadius: 9, paddingRight: 10 },
+  input: { flex: 1, paddingVertical: 8, paddingLeft: 9, minWidth: 48, color: strength.text, fontSize: 17, fontVariant: ["tabular-nums"], textAlign: "right" },
+  unit: { color: strength.muted, fontSize: 13, marginLeft: 7 },
+  timeline: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
+  chip: { minHeight: 44, paddingHorizontal: 11, justifyContent: "center", borderRadius: 10, backgroundColor: strength.surface, borderWidth: 1, borderColor: strength.border },
+  chipSelected: { backgroundColor: strength.accentSoft, borderColor: strength.accent },
+  chipText: { color: strength.text, fontSize: 14 },
+  chipTextSelected: { color: strength.accent, fontFamily: "Rubik-Medium" },
+  button: { backgroundColor: strength.accent, minHeight: 52, paddingHorizontal: 15, paddingVertical: 10, borderRadius: 12, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 9 },
+  buttonText: { color: strength.ink, fontFamily: "Rubik-Bold", fontSize: 16, flexShrink: 1 },
+  secondary: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 48, paddingHorizontal: 14, borderColor: strength.border, borderWidth: 1, borderRadius: 12 },
+  secondaryText: { color: strength.accent, fontFamily: "Rubik-Medium", fontSize: 15, flexShrink: 1 },
+  disabled: { opacity: 0.55 },
+  error: { color: strength.error, backgroundColor: strength.accentSoft, borderRadius: 10, padding: 10, fontSize: 14, lineHeight: 20 },
+  resultCard: { backgroundColor: strength.surface, borderColor: strength.border, borderWidth: 1, borderRadius: 14, padding: 13, gap: 8 },
+  totalCard: { backgroundColor: strength.accentSoft, borderColor: "#765046", borderWidth: 1, borderRadius: 15, padding: 15, gap: 6 },
+  totalLabel: { color: strength.text, fontSize: 14, fontFamily: "Rubik-Medium" },
+  totalAmount: { color: strength.accent, fontSize: 32, lineHeight: 37, letterSpacing: -0.5, fontFamily: "Rubik-Bold", fontVariant: ["tabular-nums"] },
+  resultHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 4 },
+  comparison: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  value: { color: strength.text, fontFamily: "Rubik-Medium", fontVariant: ["tabular-nums"] },
+  accent: { color: strength.accent },
+  delta: { color: strength.accent, fontFamily: "Rubik-Medium", fontSize: 14 },
+  track: { borderRadius: 4, height: 7, backgroundColor: strength.border, overflow: "hidden" },
+  bar: { height: "100%", borderRadius: 4 },
 });

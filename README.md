@@ -39,3 +39,5 @@ npm run test:prediction
 ```
 
 The Wellnex checks workflow produces a `wellnex-browser-preview` download after model training and Chromium checks. Extract the ZIP, open a terminal in the extracted folder, run `node serve-preview.mjs`, and open the printed localhost URL. This preview bundles the competition forecast for on-device use, so it can open without npm installs, a forecast server, or a login. The forecast API can still be configured for regular development builds.
+
+The `wellnex-mobile-screenshots` download shows the same React Native screens rendered at a phone viewport. The `wellnex-android-preview` download contains a standalone APK for ARM64 Android devices. Extract the APK and open it on the device to install the preview. This build uses the project's existing Android debug signing key and includes the forecast model. Browser video analysis is available in the web preview.

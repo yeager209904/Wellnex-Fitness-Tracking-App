@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
@@ -20,23 +21,33 @@ try {
     server.stdout.once("data", () => { clearTimeout(timeout); resolve(); });
   });
   browser = await chromium.launch();
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url);
-  await page.getByRole("button", { name: "Try strength prediction" }).click();
+  const forecastButton = page.getByRole("button", { name: "Forecast my lifts" });
+  await forecastButton.waitFor();
+  await mkdir("preview-screenshots", { recursive: true });
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "preview-screenshots/01-home.png" });
+  await forecastButton.click();
   await page.getByLabel("Squat PR in kilograms").fill("140");
   await page.getByLabel("Bench press PR in kilograms").fill("100");
   await page.getByLabel("Deadlift PR in kilograms").fill("180");
+  await page.screenshot({ path: "preview-screenshots/02-forecast.png" });
   for (const [label, months] of [["1 mo", 1], ["6 mo", 6], ["1 year", 12]]) {
     await page.getByRole("button", { name: label, exact: true }).click();
     await page.getByRole("button", { name: "Get prediction" }).click();
     await page.getByText("Experimental " + months + "-month estimates").waitFor();
   }
+  await page.getByText("Experimental 12-month estimates").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "preview-screenshots/03-results.png" });
   await page.getByRole("button", { name: "Plan my target lifts" }).click();
   await page.getByLabel("squat target in kilograms").fill("150");
   await page.getByRole("button", { name: "Build target schedule" }).click();
   await page.getByText("Your target schedule").waitFor();
+  await page.getByText("Your target schedule").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "preview-screenshots/04-goal-plan.png" });
   await page.getByRole("button", { name: "Review a training video's bar path" }).click();
   await page.getByLabel("Training video").waitFor();
   assert.deepEqual(errors, [], "Uncaught browser errors");

@@ -86,6 +86,7 @@ jobs:
         run: |
           cp .env.example .env.local
           cp ../forecast-artifacts/portable-forecast.json lib/bundled-forecast.json
+          node -e 'const fs = require("node:fs"); const config = require("./app.json"); config.expo.web.output = "single"; fs.writeFileSync("app.json", JSON.stringify(config));'
           npx expo export --platform web
           cp scripts/serve-preview.mjs dist/serve-preview.mjs
       - name: Install Chromium
@@ -96,6 +97,77 @@ jobs:
         with:
           name: wellnex-browser-preview
           path: frontend/dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: wellnex-mobile-screenshots
+          path: frontend/preview-screenshots/
+  android-preview:
+    needs: [train-model, prediction-client, prediction-api]
+    if: >-
+      ${{ !cancelled() && needs.prediction-client.result == 'success' &&
+          needs.prediction-api.result == 'success' &&
+          (needs.train-model.result == 'success' || inputs.model_run_id ||
+           (github.event_name == 'push' && contains(github.event.head_commit.message, '[android '))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Select the Android model run
+        id: model-run
+        env:
+          REQUESTED_RUN: ${{ inputs.model_run_id }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          run_id="$REQUESTED_RUN"
+          if [[ -z "$run_id" && "$COMMIT_MESSAGE" =~ \[android\ ([0-9]+)\] ]]; then
+            run_id="${BASH_REMATCH[1]}"
+          fi
+          run_id="${run_id:-$GITHUB_RUN_ID}"
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          printf 'id=%s\n' "$run_id" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: experimental-forecast
+          path: forecast-artifacts
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.model-run.outputs.id }}
+      - run: node --experimental-strip-types scripts/check-portable-forecast.mjs ../forecast-artifacts/portable-forecast.json ../forecast-artifacts/portable-parity.json
+      - run: npm ci
+      - name: Install the native CSS build dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wellnex-android-tools" lightningcss-linux-x64-gnu@1.27.0
+          cp -R "$RUNNER_TEMP/wellnex-android-tools/node_modules/lightningcss-linux-x64-gnu" node_modules/
+      - name: Build the standalone Android preview
+        run: |
+          cp .env.example .env.local
+          cp ../forecast-artifacts/portable-forecast.json lib/bundled-forecast.json
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;26.1.10909125'
+          cd android
+          bash ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --max-workers=2
+      - name: Verify APK and embedded JavaScript
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          unzip -Z1 "$apk" | grep -Fx 'assets/index.android.bundle'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wellnex-android-preview
+          path: frontend/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
   prediction-api:
     runs-on: ubuntu-latest
