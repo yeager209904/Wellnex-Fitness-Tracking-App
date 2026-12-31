@@ -5,6 +5,10 @@ on:
   pull_request:
     branches: [second]
   workflow_dispatch:
+    inputs:
+      model_run_id:
+        description: Reuse a model artifact from this workflow run ID
+        type: string
 permissions:
   contents: read
 jobs:
@@ -19,7 +23,7 @@ jobs:
         working-directory: frontend
   train-model:
     needs: [prediction-client, prediction-api]
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[train]'))
+    if: (github.event_name == 'workflow_dispatch' && !inputs.model_run_id) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[train]'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -34,9 +38,17 @@ jobs:
           name: experimental-forecast
           path: backend/prediction/artifacts/
   browser-preview:
-    needs: train-model
+    needs: [train-model, prediction-client, prediction-api]
+    if: >-
+      ${{ !cancelled() && needs.prediction-client.result == 'success' &&
+          needs.prediction-api.result == 'success' &&
+          (needs.train-model.result == 'success' || inputs.model_run_id ||
+           (github.event_name == 'push' && contains(github.event.head_commit.message, '[preview '))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
     defaults:
       run:
         working-directory: frontend
@@ -45,19 +57,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Select the model run
+        id: model-run
+        env:
+          REQUESTED_RUN: ${{ inputs.model_run_id }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          run_id="$REQUESTED_RUN"
+          if [[ -z "$run_id" && "$COMMIT_MESSAGE" =~ \[preview\ ([0-9]+)\] ]]; then
+            run_id="${BASH_REMATCH[1]}"
+          fi
+          run_id="${run_id:-$GITHUB_RUN_ID}"
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          printf 'id=%s\n' "$run_id" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           name: experimental-forecast
           path: forecast-artifacts
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.model-run.outputs.id }}
       - run: node --experimental-strip-types scripts/check-portable-forecast.mjs ../forecast-artifacts/portable-forecast.json ../forecast-artifacts/portable-parity.json
       - run: npm ci
+      - run: npm install --no-save --package-lock=false lightningcss-linux-x64-gnu@1.27.0 playwright@1.52.0
       - name: Export Wellnex for the browser
         run: |
           cp .env.example .env.local
           cp ../forecast-artifacts/portable-forecast.json lib/bundled-forecast.json
           npx expo export --platform web
           cp scripts/serve-preview.mjs dist/serve-preview.mjs
-      - run: npm install --no-save --package-lock=false playwright@1.52.0
       - run: npx playwright install --with-deps chromium
       - run: node scripts/check-browser-preview.mjs
       - uses: actions/upload-artifact@v4
