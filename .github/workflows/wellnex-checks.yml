@@ -44,7 +44,7 @@ jobs:
           needs.prediction-api.result == 'success' &&
           (needs.train-model.result == 'success' || inputs.model_run_id ||
            (github.event_name == 'push' && contains(github.event.head_commit.message, '[preview '))) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       actions: read
