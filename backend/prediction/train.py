@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import ExtraTreesRegressor, RandomForestRegressor
 from sklearn.metrics import mean_absolute_error
+from portable import train_portable
 
 SOURCE = "https://openpowerlifting.gitlab.io/opl-csv/files/openpowerlifting-latest.zip"
 LIFTS = ["Best3SquatKg", "Best3BenchKg", "Best3DeadliftKg"]
@@ -112,6 +113,7 @@ def train(csv, output, source_sha):
     # Empirical validation error bands, not guaranteed personal confidence intervals.
     error_band = np.quantile(residuals, .8, axis=0).tolist()
     output.mkdir(parents=True, exist_ok=True)
+    report["browser_test_by_horizon"] = train_portable(training, validation, testing, output)
     joblib.dump({"estimator": estimator, "report": report, "error_band": error_band, "feature_names": FEATURES}, output / "forecast.joblib")
     (output / "evaluation.json").write_text(json.dumps(report, indent=2), encoding="utf8")
     print(json.dumps(report, indent=2))

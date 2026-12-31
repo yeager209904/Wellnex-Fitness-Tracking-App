@@ -14,6 +14,8 @@ Extra Trees and Random Forest models are compared against a no-change baseline o
 
 The GitHub Actions workflow runs tests on second. A push with [train] in the commit message, or a manual workflow run, also trains and publishes the model and evaluation report as an Actions artifact. This does not deploy the API.
 
+The same job trains compact forests for the browser. For each lift and month, it chooses a candidate using validation error. The browser uses the current PR as the reference if the chosen candidate fails to beat it on the held-out test. The report records separate browser results under `browser_test_by_horizon`. The workflow checks that the exported browser model matches Python before building the preview.
+
 Training uses data from the [OpenPowerlifting project](https://www.openpowerlifting.org/), available through its [bulk downloads](https://openpowerlifting.gitlab.io/opl-csv/bulk-csv.html). The archive SHA-256 is recorded for provenance.
 
 ## Run the API

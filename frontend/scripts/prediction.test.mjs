@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parsePRs, parsePrediction, requestPrediction } from '../lib/prediction.ts';
 import { buildGoalPlan } from '../lib/training-plan.ts';
 import { trackBar, measurePath } from '../lib/bar-tracking.ts';
+import { estimateWithPortableModel } from '../lib/portable-forecast.ts';
 
 const current = { squat: 100, bench: 60, deadlift: 140 };
 const response = { Best3SquatKg: 110, Best3BenchKg: 65, Best3DeadliftKg: 130 };
@@ -89,4 +90,16 @@ test('speed is only reported with calibration and valid timestamps', () => {
   const points = [{ x: 10, y: 100, time: 0, confidence: 1 }, { x: 15, y: 0, time: 1, confidence: 1 }];
   assert.equal(measurePath(points).peakVerticalSpeed, null);
   assert.deepEqual(measurePath(points, .01), { horizontalPixels: 5, peakVerticalSpeed: 1 });
+});
+test('on-device forecasts apply tree gains only to lifts that pass the baseline comparison', () => {
+  const result = (model) => ({ model, testMaeKg: 3, baselineTestMaeKg: 4, error80Kg: 6 });
+  const bundle = {
+    version: 1,
+    minimumPRs: [20, 20, 20], maximumPRs: [400, 300, 450],
+    models: { trees: [[[0, 99, 1, 2], [2, 2, 2], [4, 4, 4]], [[8, 8, 8]]] },
+    horizons: { 12: { testCount: 150, lifts: [result('trees'), result('baseline'), result('trees')] } },
+  };
+  assert.deepEqual(estimateWithPortableModel(bundle, current, 12).predicted, { squat: 106, bench: 60, deadlift: 146 });
+  assert.throws(() => estimateWithPortableModel(bundle, current, 1), /insufficient/);
+  assert.throws(() => estimateWithPortableModel(bundle, { ...current, squat: 401 }, 12), /outside/);
 });

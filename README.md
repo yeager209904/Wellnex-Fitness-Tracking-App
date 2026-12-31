@@ -38,4 +38,4 @@ cd frontend
 npm run test:prediction
 ```
 
-Forecast model training, evaluation, and API deployment are separate steps. The existing chatbot service remains separate.
+The Wellnex checks workflow produces a `wellnex-browser-preview` download after model training and Chromium checks. Extract the ZIP, open a terminal in the extracted folder, run `node serve-preview.mjs`, and open the printed localhost URL. This preview bundles the competition forecast for on-device use, so it can open without npm installs, a forecast server, or a login. The forecast API can still be configured for regular development builds.

@@ -3,18 +3,25 @@ import { ActivityIndicator, Text, TextInput, TouchableOpacity, View, StyleSheet 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LiftFields, Lifts, parsePRs, requestPrediction } from "@/lib/prediction";
 import GoalPlanner from "@/components/GoalPlanner";
+import bundledForecast from "@/lib/bundled-forecast.json";
+import { estimateWithPortableModel, liftKeys } from "@/lib/portable-forecast";
+import type { LiftEvaluation, PortableForecast } from "@/lib/portable-forecast";
 
 const empty: LiftFields = { squat: "", bench: "", deadlift: "" };
 const names = { squat: "Squat", bench: "Bench press", deadlift: "Deadlift" };
+const model = bundledForecast as unknown as PortableForecast | null;
+const endpoint = process.env.EXPO_PUBLIC_FORECAST_API_URL;
+const evaluatedMonths = model && !endpoint ? Object.keys(model.horizons).map(Number).sort((a, b) => a - b) : [];
+const availableMonths = evaluatedMonths.length ? evaluatedMonths : [1, 2, 3, 4, 5, 6, 9, 12];
 
 export default function PredictionCard({ ownerId = "guest" }: { ownerId?: string }) {
   const [fields, setFields] = useState<LiftFields>(empty);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [months, setMonths] = useState(3);
+  const [months, setMonths] = useState(availableMonths.includes(12) ? 12 : availableMonths[0]);
   const [error, setError] = useState("");
   const [storageError, setStorageError] = useState("");
-  const [result, setResult] = useState<{ current: Lifts; predicted: Lifts } | null>(null);
+  const [result, setResult] = useState<{ current: Lifts; predicted: Lifts; evaluation?: LiftEvaluation[] } | null>(null);
   const [planningPRs, setPlanningPRs] = useState<Lifts | null>(null);
   const active = useRef<AbortController | null>(null);
   const storageKey = `wellnex:prs:${ownerId}`;
@@ -53,15 +60,12 @@ export default function PredictionCard({ ownerId = "guest" }: { ownerId?: string
     setBusy(true);
     const saved = { squat: String(current.squat), bench: String(current.bench), deadlift: String(current.deadlift) };
     try {
-      const endpoint = process.env.EXPO_PUBLIC_FORECAST_API_URL;
-      if (!endpoint) throw new Error("The new forecast model has not been deployed yet. You can plan your target lifts below while training and evaluation are pending.");
-      const predicted = await requestPrediction(current, {
-        endpoint,
-        months,
-        signal: controller.signal,
-      });
+      const forecast = endpoint
+        ? { predicted: await requestPrediction(current, { endpoint, months, signal: controller.signal }) }
+        : model && estimateWithPortableModel(model, current, months);
+      if (!forecast) throw new Error("Use the Wellnex browser preview with a bundled model, or configure a forecast API.");
       if (controller.signal.aborted) return;
-      setResult({ current, predicted });
+      setResult({ current, ...forecast });
       try {
         await AsyncStorage.setItem(storageKey, JSON.stringify(saved));
         if (!controller.signal.aborted) setStorageError("");
@@ -80,7 +84,7 @@ export default function PredictionCard({ ownerId = "guest" }: { ownerId?: string
     <View style={styles.card}>
       <Text style={styles.heading}>Strength prediction</Text>
       <Text style={styles.note}>Enter your current personal records in kilograms.</Text>
-      {(["squat", "bench", "deadlift"] as const).map((key) => (
+      {liftKeys.map((key) => (
         <View key={key} style={styles.field}>
           <Text style={styles.text}>{names[key]} PR (kg)</Text>
           <TextInput accessibilityLabel={`${names[key]} PR in kilograms`} style={styles.input}
@@ -92,18 +96,20 @@ export default function PredictionCard({ ownerId = "guest" }: { ownerId?: string
       ))}
       <Text style={styles.text}>How far ahead would you like to estimate?</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
-        {[1, 2, 3, 4, 5, 6, 9, 12].map((value) => <TouchableOpacity key={value} disabled={busy}
+        {availableMonths.map((value) => <TouchableOpacity key={value} disabled={busy}
           accessibilityRole="button" accessibilityState={{ selected: value === months }}
           style={{ padding: 10, borderRadius: 8, backgroundColor: value === months ? "#b91c1c" : "#333" }}
           onPress={() => { setMonths(value); setResult(null); setError(""); }}>
           <Text style={styles.text}>{value === 12 ? "1 year" : `${value} mo`}</Text>
         </TouchableOpacity>)}
       </View>
+      {model && !endpoint && <Text style={styles.note}>Forecasts run on this device. Your PRs stay here.</Text>}
+      {!model && !endpoint && <Text style={styles.note}>Forecasting is available in the browser preview with a model. You can still plan your target lifts here.</Text>}
       <TouchableOpacity accessibilityRole="button" disabled={!ready || busy} onPress={predict}
         style={[styles.button, (!ready || busy) && styles.disabled]}>
         {busy ? <ActivityIndicator color="white" /> : <Text style={styles.buttonText}>Get prediction</Text>}
       </TouchableOpacity>
-      {busy && <Text style={styles.note}>Waiting for the model. The service may need a moment to start.</Text>}
+      {busy && endpoint && <Text style={styles.note}>Waiting for the prediction service.</Text>}
       {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {!!storageError && <Text style={styles.note}>{storageError}</Text>}
       <TouchableOpacity accessibilityRole="button" style={[styles.button, { marginTop: 12, backgroundColor: "#333" }]}
@@ -115,18 +121,27 @@ export default function PredictionCard({ ownerId = "guest" }: { ownerId?: string
       {result && (
         <View style={styles.results}>
           <Text style={styles.heading}>Experimental {months}-month estimates</Text>
-          <Text style={styles.note}>Gray shows your current PR. Red shows the model estimate.</Text>
-          {(["squat", "bench", "deadlift"] as const).map((key) => (
-            <View key={key} style={styles.field}>
-              <Text style={styles.text}>{names[key]}</Text>
-              <Text style={styles.text}>Current {result.current[key].toFixed(2)} kg</Text>
-              <View style={[styles.bar, { width: `${result.current[key] / max * 100}%`, backgroundColor: "#777" }]} />
-              <Text style={styles.text}>Estimate {result.predicted[key].toFixed(2)} kg</Text>
-              <View style={[styles.bar, { width: `${result.predicted[key] / max * 100}%`, backgroundColor: "#dc2626" }]} />
-              <Text style={styles.note}>Difference {(result.predicted[key] - result.current[key]).toFixed(2)} kg</Text>
-            </View>
-          ))}
-          <Text style={styles.note}>These are unmodified estimates from competition data. They are not validated gym PRs or guaranteed future lifts.</Text>
+          {liftKeys.map((key, index) => {
+            const evaluation = result.evaluation?.[index];
+            return (
+              <View key={key} style={styles.field}>
+                <Text style={styles.text}>{names[key]}</Text>
+                <Text style={styles.text}>Current {result.current[key].toFixed(2)} kg</Text>
+                <View style={[styles.bar, { width: `${result.current[key] / max * 100}%`, backgroundColor: "#777" }]} />
+                {evaluation?.model === "baseline" ? (
+                  <Text style={styles.note}>Your current PR is the reference at this timeline. The tested models did not improve on that baseline.</Text>
+                ) : (
+                  <>
+                    <Text style={styles.text}>Estimate {result.predicted[key].toFixed(2)} kg</Text>
+                    <View style={[styles.bar, { width: `${result.predicted[key] / max * 100}%`, backgroundColor: "#dc2626" }]} />
+                    <Text style={styles.note}>Difference {(result.predicted[key] - result.current[key]).toFixed(2)} kg</Text>
+                    {evaluation && <Text style={styles.note}>Average error in held-out competition results was {evaluation.testMaeKg.toFixed(1)} kg.</Text>}
+                  </>
+                )}
+              </View>
+            );
+          })}
+          <Text style={styles.note}>The model estimates future competition PRs. Individual gym progress can differ.</Text>
         </View>
       )}
     </View>

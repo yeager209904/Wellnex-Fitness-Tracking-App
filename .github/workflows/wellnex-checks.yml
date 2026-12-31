@@ -33,6 +33,38 @@ jobs:
         with:
           name: experimental-forecast
           path: backend/prediction/artifacts/
+  browser-preview:
+    needs: train-model
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: experimental-forecast
+          path: forecast-artifacts
+      - run: node --experimental-strip-types scripts/check-portable-forecast.mjs ../forecast-artifacts/portable-forecast.json ../forecast-artifacts/portable-parity.json
+      - run: npm ci
+      - name: Export Wellnex for the browser
+        run: |
+          cp .env.example .env.local
+          cp ../forecast-artifacts/portable-forecast.json lib/bundled-forecast.json
+          npx expo export --platform web
+          cp scripts/serve-preview.mjs dist/serve-preview.mjs
+      - run: npm install --no-save --package-lock=false playwright@1.52.0
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/check-browser-preview.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wellnex-browser-preview
+          path: frontend/dist/
+          if-no-files-found: error
   prediction-api:
     runs-on: ubuntu-latest
     steps:
