@@ -7,7 +7,7 @@ import apple from "@/assets/images/apple.png"; //apple image
 import avatar from "@/assets/images/avatar.png"; //avatar image
 import measure from "@/assets/images/measure.png" //measurement image
 import measure1 from "@/assets/images/measure1.jpg" //measurement image
-import measure2 from "@/assets/images/measure2.png" //measurement image
+import measure2 from "@/assets/images/measure2.jpg" //measurement image
 import measure11 from "@/assets/images/measure11.png" //measurement image
 
 
