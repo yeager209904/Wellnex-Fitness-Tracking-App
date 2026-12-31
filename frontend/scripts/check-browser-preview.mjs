@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chromium } from "playwright";
+import { pathToFileURL } from "node:url";
+
+const playwright = process.env.PLAYWRIGHT_MODULE;
+const { chromium } = await import(playwright ? pathToFileURL(playwright).href : "playwright");
 
 const port = 8181;
 const url = "http://127.0.0.1:" + port;
