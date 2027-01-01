@@ -1,12 +1,12 @@
-import React from "react";
-import { ScrollView, Text, TouchableOpacity } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
 import BarVideo from "@/components/BarVideo";
+import StrengthScreen from "@/components/StrengthScreen";
+import { useGlobalContext } from "@/lib/global-provider";
+
 export default function BarReview() {
-  const router = useRouter();
-  return <SafeAreaView style={{ flex: 1, backgroundColor: "black" }}><ScrollView>
-    <TouchableOpacity onPress={() => router.back()} style={{ padding: 20 }} accessibilityRole="button"><Text style={{ color: "white" }}>Back</Text></TouchableOpacity>
-    <BarVideo />
-  </ScrollView></SafeAreaView>;
+  const { user } = useGlobalContext();
+  return (
+    <StrengthScreen active="video" account={user ? "Profile" : "Sign in"}>
+      <BarVideo />
+    </StrengthScreen>
+  );
 }

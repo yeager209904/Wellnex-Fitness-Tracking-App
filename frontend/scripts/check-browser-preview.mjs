@@ -48,6 +48,12 @@ try {
   await page.getByText("Your target schedule").waitFor();
   await page.getByText("Your target schedule").scrollIntoViewIfNeeded();
   await page.screenshot({ path: "preview-screenshots/04-goal-plan.png" });
+  await page.getByRole("tab", { name: "Home", exact: true }).click();
+  await page.getByText("Current PRs", { exact: true }).waitFor();
+  await page.getByText("Current PRs", { exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "preview-screenshots/05-saved-prs.png" });
+  await page.getByRole("tab", { name: "Forecast", exact: true }).click();
+  assert.equal(await page.getByLabel("Squat PR in kilograms").inputValue(), "140");
   await page.getByRole("button", { name: "Review a training video's bar path" }).click();
   await page.getByLabel("Training video").waitFor();
   assert.deepEqual(errors, [], "Uncaught browser errors");

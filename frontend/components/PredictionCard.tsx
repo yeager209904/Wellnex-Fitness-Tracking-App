@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { strength } from "@/lib/strength-theme";
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View, StyleSheet } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LiftFields, Lifts, parsePRs, requestPrediction } from "@/lib/prediction";
+import { readPRs, savePRs } from "@/lib/pr-storage";
 import GoalPlanner from "@/components/GoalPlanner";
 import bundledForecast from "@/lib/bundled-forecast.json";
 import { estimateWithPortableModel, liftKeys } from "@/lib/portable-forecast";
@@ -18,8 +18,17 @@ const availableMonths = evaluatedMonths.length ? evaluatedMonths : [1, 2, 3, 4, 
 
 type Mode = "forecast" | "plan";
 
-export default function PredictionCard({ ownerId = "guest", initialMode = "forecast" }: { ownerId?: string; initialMode?: Mode }) {
-  const [mode, setMode] = useState<Mode>(initialMode);
+export default function PredictionCard({ ownerId = "guest", initialMode = "forecast", onModeChange }: {
+  ownerId?: string;
+  initialMode?: Mode;
+  onModeChange?: (mode: Mode) => void;
+}) {
+  const [localMode, setLocalMode] = useState<Mode>(initialMode);
+  const mode = onModeChange ? initialMode : localMode;
+  function setMode(next: Mode) {
+    if (onModeChange) onModeChange(next);
+    else setLocalMode(next);
+  }
   const [fields, setFields] = useState<LiftFields>(empty);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -29,7 +38,6 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
   const [result, setResult] = useState<{ current: Lifts; predicted: Lifts; evaluation?: LiftEvaluation[] } | null>(null);
   const [planningPRs, setPlanningPRs] = useState<Lifts | null>(null);
   const active = useRef<AbortController | null>(null);
-  const storageKey = `wellnex:prs:${ownerId}`;
 
   useEffect(() => {
     let mounted = true;
@@ -40,16 +48,14 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
     setPlanningPRs(null);
     setError("");
     setStorageError("");
-    AsyncStorage.getItem(storageKey).then((stored) => {
+    readPRs(ownerId).then((stored) => {
       if (!mounted || !stored) return;
-      const saved = JSON.parse(stored);
-      parsePRs(saved);
-      setFields(saved);
+      setFields({ squat: String(stored.squat), bench: String(stored.bench), deadlift: String(stored.deadlift) });
     }).catch(() => {
       if (mounted) setStorageError("Saved PRs could not be loaded. Enter them again below.");
     }).finally(() => { if (mounted) setReady(true); });
     return () => { mounted = false; active.current?.abort(); active.current = null; };
-  }, [storageKey]);
+  }, [ownerId]);
 
   const predict = async () => {
     if (!ready || active.current) return;
@@ -63,7 +69,6 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
-    const saved = { squat: String(current.squat), bench: String(current.bench), deadlift: String(current.deadlift) };
     try {
       const forecast = endpoint
         ? { predicted: await requestPrediction(current, { endpoint, months, signal: controller.signal }) }
@@ -72,7 +77,7 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
       if (controller.signal.aborted) return;
       setResult({ current, ...forecast });
       try {
-        await AsyncStorage.setItem(storageKey, JSON.stringify(saved));
+        await savePRs(ownerId, current);
         if (!controller.signal.aborted) setStorageError("");
       } catch {
         if (!controller.signal.aborted) setStorageError("Prediction is available, but your PRs could not be saved on this device.");
@@ -87,8 +92,10 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
   const startPlan = () => {
     setMode("plan");
     try {
-      setPlanningPRs(parsePRs(fields));
+      const lifts = parsePRs(fields);
+      setPlanningPRs(lifts);
       setError("");
+      void savePRs(ownerId, lifts).catch(() => setStorageError("Your PRs could not be saved on this device."));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Check your PRs.");
     }
@@ -98,7 +105,7 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
   const showTotal = result?.evaluation?.every((entry) => entry.model !== "baseline");
   return (
     <View style={styles.card}>
-      <View style={styles.tabs}>
+      {!onModeChange && <View style={styles.tabs}>
         {(["forecast", "plan"] as const).map((view) => (
           <TouchableOpacity key={view} accessibilityRole="button" accessibilityState={{ selected: mode === view }}
             disabled={busy} style={[styles.tab, mode === view && styles.tabSelected]}
@@ -108,14 +115,18 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
             <Text style={[styles.tabText, mode === view && styles.tabTextSelected]}>{view === "forecast" ? "Forecast" : "Goal plan"}</Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </View>}
 
       <View style={styles.intro}>
         <Text accessibilityRole="header" style={styles.heading}>{mode === "forecast" ? "Strength forecast" : "Plan a lifting goal"}</Text>
-        <Text style={styles.note}>Enter the heaviest single rep you've completed for each lift.</Text>
+        <Text style={styles.note}>{mode === "forecast" ? "Compare your current records with a competition-based estimate." : "Set your weights and timeline to build a training schedule."}</Text>
       </View>
 
       <View style={styles.inputPanel}>
+        <View style={styles.inputHeading}>
+          <Ionicons name="barbell-outline" size={20} color={strength.accent} />
+          <Text style={styles.sectionTitle}>Current PRs</Text>
+        </View>
         {liftKeys.map((key, index) => (
           <View key={key} style={[styles.inputRow, index > 0 && styles.divider]}>
             <Text style={styles.inputLabel}>{names[key]}</Text>
@@ -245,6 +256,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: strength.text, fontFamily: "Rubik-Bold", fontSize: 18 },
   note: { color: strength.muted, fontSize: 13, lineHeight: 19 },
   inputPanel: { backgroundColor: strength.surface, borderColor: strength.border, borderWidth: 1, borderRadius: 15, paddingHorizontal: 13 },
+  inputHeading: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 13 },
   inputRow: { minHeight: 65, paddingVertical: 9, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   divider: { borderTopWidth: 1, borderTopColor: strength.border },
   inputLabel: { color: strength.text, fontFamily: "Rubik-Medium", fontSize: 16, flexShrink: 1 },
