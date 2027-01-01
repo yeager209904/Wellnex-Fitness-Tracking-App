@@ -57,9 +57,51 @@ try {
   await savedSquat.locator("xpath=self::input[not(@readonly)]").waitFor();
   assert.equal(await savedSquat.inputValue(), "140");
   await page.getByRole("button", { name: "Review a training video's bar path" }).click();
-  await page.getByLabel("Training video").waitFor();
+  const picker = page.getByLabel("Training video");
+  await picker.waitFor();
+  const clip = await page.evaluate(async () => {
+    const sample = document.createElement("canvas");
+    sample.width = 320;
+    sample.height = 180;
+    const context = sample.getContext("2d");
+    const draw = (frame) => {
+      context.fillStyle = "#757575";
+      context.fillRect(0, 0, sample.width, sample.height);
+      for (let dy = -5; dy <= 5; dy++) {
+        for (let dx = -5; dx <= 5; dx++) {
+          const shade = ((dx + 9) * 37 + (dy + 7) * 71 + dx * dy * 19) % 255;
+          context.fillStyle = "rgb(" + shade + "," + shade + "," + shade + ")";
+          context.fillRect(100 + frame + dx, 110 - frame + dy, 1, 1);
+        }
+      }
+    };
+    const stream = sample.captureStream(15);
+    const recorder = new MediaRecorder(stream, { mimeType: "video/webm;codecs=vp8" });
+    const parts = [];
+    const done = new Promise((resolve) => { recorder.onstop = resolve; });
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    draw(0);
+    recorder.start();
+    for (let frame = 0; frame < 23; frame++) {
+      draw(frame);
+      await new Promise((resolve) => setTimeout(resolve, 67));
+    }
+    recorder.stop();
+    await done;
+    stream.getTracks().forEach((track) => track.stop());
+    return Array.from(new Uint8Array(await new Blob(parts).arrayBuffer()));
+  });
+  await picker.setInputFiles({ name: "synthetic-lift.webm", mimeType: "video/webm", buffer: Buffer.from(clip) });
+  await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+  const frame = page.getByLabel("Select the bar center in the analysis frame");
+  const box = await frame.boundingBox();
+  assert.ok(box, "The video analysis canvas is visible");
+  await frame.click({ position: { x: box.width * 100 / 320, y: box.height * 110 / 180 } });
+  await page.getByRole("button", { name: "Track next 20 seconds" }).click();
+  await page.getByText(/Tracked (?:[2-9]|[1-9][0-9]+) frames/).waitFor();
+  await page.screenshot({ path: "preview-screenshots/06-bar-review.png" });
   assert.deepEqual(errors, [], "Uncaught browser errors");
-  console.log("Passed the browser forecast, goal planner, and video entry checks.");
+  console.log("Passed browser forecasting, saved records, goal planning, and tracking a test clip.");
 } finally {
   await browser?.close();
   server.kill();

@@ -5,6 +5,7 @@ import { ActivityIndicator, Text, TextInput, TouchableOpacity, View, StyleSheet 
 import { LiftFields, Lifts, parsePRs, requestPrediction } from "@/lib/prediction";
 import { readPRs, savePRs } from "@/lib/pr-storage";
 import GoalPlanner from "@/components/GoalPlanner";
+import EditorialHeading from "@/components/EditorialHeading";
 import bundledForecast from "@/lib/bundled-forecast.json";
 import { estimateWithPortableModel, liftKeys } from "@/lib/portable-forecast";
 import type { LiftEvaluation, PortableForecast } from "@/lib/portable-forecast";
@@ -117,10 +118,11 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
         ))}
       </View>}
 
-      <View style={styles.intro}>
-        <Text accessibilityRole="header" style={styles.heading}>{mode === "forecast" ? "Strength forecast" : "Plan a lifting goal"}</Text>
-        <Text style={styles.note}>{mode === "forecast" ? "Compare your current records with a competition-based estimate." : "Set your weights and timeline to build a training schedule."}</Text>
-      </View>
+      {mode === "forecast" ? (
+        <EditorialHeading title="Strength" accent="forecast." description="Compare your current records with a competition-based estimate." />
+      ) : (
+        <EditorialHeading title="Set a" accent="lifting goal." description="Pick a target weight, timeline, and weekly training schedule." />
+      )}
 
       <View style={styles.inputPanel}>
         <View style={styles.inputHeading}>
@@ -190,7 +192,7 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
             <View style={styles.totalCard}>
               <Text style={styles.totalLabel}>Estimated powerlifting total</Text>
               <Text style={styles.totalAmount}>{liftKeys.reduce((sum, key) => sum + result.predicted[key], 0).toFixed(1)} kg</Text>
-              <Text style={styles.note}>Current total {liftKeys.reduce((sum, key) => sum + result.current[key], 0).toFixed(1)} kg</Text>
+              <Text style={styles.totalNote}>Current total {liftKeys.reduce((sum, key) => sum + result.current[key], 0).toFixed(1)} kg</Text>
             </View>
           )}
           {liftKeys.map((key, index) => {
@@ -250,8 +252,6 @@ const styles = StyleSheet.create({
   tabSelected: { backgroundColor: strength.accentSoft },
   tabText: { color: strength.muted, fontFamily: "Rubik-Medium", flexShrink: 1 },
   tabTextSelected: { color: strength.accent },
-  intro: { gap: 7, paddingTop: 3 },
-  heading: { color: strength.text, fontFamily: "Rubik-ExtraBold", fontSize: 39, lineHeight: 43, letterSpacing: -1.5 },
   section: { gap: 11 },
   sectionTitle: { color: strength.text, fontFamily: "Rubik-Bold", fontSize: 18 },
   note: { color: strength.muted, fontSize: 13, lineHeight: 19 },
@@ -275,9 +275,10 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.55 },
   error: { color: strength.error, backgroundColor: strength.accentSoft, borderRadius: 10, padding: 10, fontSize: 14, lineHeight: 20 },
   resultCard: { backgroundColor: strength.surface, borderColor: strength.border, borderWidth: 1, borderRadius: 14, padding: 13, gap: 8 },
-  totalCard: { backgroundColor: strength.accentSoft, borderColor: strength.border, borderWidth: 1, borderRadius: 6, padding: 15, gap: 6 },
-  totalLabel: { color: strength.text, fontSize: 14, fontFamily: "Rubik-Medium" },
-  totalAmount: { color: strength.accent, fontSize: 32, lineHeight: 37, letterSpacing: -0.5, fontFamily: "Rubik-Bold", fontVariant: ["tabular-nums"] },
+  totalCard: { backgroundColor: strength.paper, borderLeftWidth: 6, borderLeftColor: strength.accent, borderRadius: 6, padding: 15, gap: 6 },
+  totalLabel: { color: strength.ink, fontSize: 14, fontFamily: "Rubik-Medium" },
+  totalAmount: { color: strength.ink, fontSize: 46, lineHeight: 52, letterSpacing: -1.8, fontFamily: "Rubik-ExtraBold", fontVariant: ["tabular-nums"] },
+  totalNote: { color: strength.paperMuted, fontSize: 13, lineHeight: 19 },
   resultHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 4 },
   comparison: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   value: { color: strength.text, fontFamily: "Rubik-Medium", fontVariant: ["tabular-nums"] },
