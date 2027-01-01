@@ -1,8 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useIsFocused } from "@react-navigation/native";
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import type { ComponentProps, ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { strength } from "@/lib/strength-theme";
 
 type Destination = "home" | "forecast" | "plan" | "video";
@@ -20,6 +22,10 @@ export default function StrengthScreen({ active, account, children }: {
   children: ReactNode;
 }) {
   const router = useRouter();
+  const focused = useIsFocused();
+  const insets = useSafeAreaInsets();
+  const editorial = active === "home";
+  const headingColor = editorial ? strength.ink : strength.text;
   function open(id: Destination) {
     if (id === active) return;
     if (id === "home") router.navigate("/");
@@ -29,19 +35,20 @@ export default function StrengthScreen({ active, account, children }: {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView edges={["top", "left", "right"]} style={[styles.screen, editorial && styles.paper]}>
+      {focused && <StatusBar style={editorial ? "dark" : "light"} />}
       <View style={styles.top}>
         <Pressable accessibilityRole="button" accessibilityLabel="Wellnex home" style={styles.brand} onPress={() => open("home")}>
           <View style={styles.mark}><Ionicons name="barbell" size={20} color={strength.ink} /></View>
-          <Text style={styles.wordmark}>Wellnex</Text>
+          <Text style={[styles.wordmark, { color: headingColor }]}>Wellnex</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push(account === "Profile" ? "/profile" : "/signup")}
-          style={({ pressed }) => [styles.account, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.account, editorial && styles.paperAccount, pressed && styles.pressed]}
         >
-          <Ionicons name="person-circle-outline" size={20} color={strength.text} />
-          <Text style={styles.accountText}>{account}</Text>
+          <Ionicons name="person-circle-outline" size={20} color={headingColor} />
+          <Text style={[styles.accountText, { color: headingColor }]}>{account}</Text>
         </Pressable>
       </View>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
@@ -49,7 +56,7 @@ export default function StrengthScreen({ active, account, children }: {
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
-      <View style={styles.dock}>
+      <View style={[styles.dock, { paddingBottom: insets.bottom }]}>
         <View style={styles.nav}>
           {destinations.map(({ id, label, icon }) => {
             const selected = id === active;
@@ -79,17 +86,19 @@ export default function StrengthScreen({ active, account, children }: {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: strength.background },
+  paper: { backgroundColor: strength.paper },
   top: { width: "100%", maxWidth: 600, alignSelf: "center", flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 65, gap: 8, paddingHorizontal: 20 },
   brand: { flexDirection: "row", alignItems: "center", gap: 9, minHeight: 48 },
-  mark: { width: 35, height: 35, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: strength.accent },
-  wordmark: { fontFamily: "Rubik-Bold", fontSize: 23, letterSpacing: -.6, color: strength.text },
-  account: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, minHeight: 44, borderRadius: 12, backgroundColor: strength.surface },
+  mark: { width: 35, height: 35, borderRadius: 5, alignItems: "center", justifyContent: "center", backgroundColor: strength.accent },
+  wordmark: { fontFamily: "Rubik-ExtraBold", fontSize: 24, letterSpacing: -1, color: strength.text },
+  account: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, minHeight: 44, borderRadius: 5, borderWidth: 1, borderColor: strength.border },
+  paperAccount: { borderColor: strength.paperBorder },
   accountText: { color: strength.text, fontFamily: "Rubik-Medium", fontSize: 13 },
   content: { width: "100%", maxWidth: 600, alignSelf: "center", paddingHorizontal: 20, paddingTop: 5, paddingBottom: 26, gap: 16 },
   dock: { borderTopWidth: 1, borderColor: strength.border, backgroundColor: strength.background },
   nav: { width: "100%", maxWidth: 600, alignSelf: "center", flexDirection: "row", paddingHorizontal: 10, paddingVertical: 5, gap: 3 },
   item: { flex: 1, minHeight: 57, alignItems: "center", justifyContent: "center", gap: 4 },
-  icon: { paddingHorizontal: 15, paddingVertical: 4, borderRadius: 11 },
+  icon: { paddingHorizontal: 15, paddingVertical: 4, borderRadius: 5 },
   current: { backgroundColor: strength.accentSoft },
   navLabel: { fontSize: 11, fontFamily: "Rubik-Medium" },
   pressed: { opacity: .68 },
