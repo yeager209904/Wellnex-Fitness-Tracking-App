@@ -37,8 +37,11 @@ export function estimateWithPortableModel(model: PortableForecast, current: Lift
   }
   const inputs = [...liftKeys.map((key, index) => {
     const value = current[key];
-    if (!Number.isFinite(value) || value < model.minimumPRs[index] || value > model.maximumPRs[index]) {
-      throw new Error("Your PRs are outside the range covered by the training data.");
+    const min = model.minimumPRs[index];
+    const max = model.maximumPRs[index];
+    if (!Number.isFinite(value) || value < min || value > max) {
+      const name = key === "bench" ? "Bench press" : key[0].toUpperCase() + key.slice(1);
+      throw new Error(`${name} is outside the forecast range of ${min}–${max} kg. Check the weight and units.`);
     }
     // The training library routes tree inputs using single-precision floats.
     return Math.fround(value);

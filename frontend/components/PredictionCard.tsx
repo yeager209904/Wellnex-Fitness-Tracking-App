@@ -104,6 +104,7 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
 
   const max = result ? Math.max(...Object.values(result.current), ...Object.values(result.predicted)) : 1;
   const showTotal = result?.evaluation?.every((entry) => entry.model !== "baseline");
+  const referenceOnly = !endpoint && model?.horizons[months]?.lifts.every((entry) => entry.model === "baseline");
   return (
     <View style={styles.card}>
       {!onModeChange && <View style={styles.tabs}>
@@ -160,6 +161,9 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
               </TouchableOpacity>
             ))}
           </View>
+          {referenceOnly && (
+            <Text style={styles.note}>There’s no supported forecast at this timeline. You can view your current PRs as a reference or choose another timeline.</Text>
+          )}
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Get prediction" disabled={!ready || busy}
             onPress={predict} style={[styles.button, (!ready || busy) && styles.disabled]}>
             {busy ? <ActivityIndicator color={strength.ink} /> : (
@@ -187,7 +191,9 @@ export default function PredictionCard({ ownerId = "guest", initialMode = "forec
       {mode === "plan" && planningPRs && <GoalPlanner current={planningPRs} />}
       {mode === "forecast" && result && (
         <View style={styles.section}>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>Experimental {months}-month estimates</Text>
+          <Text accessibilityRole="header" accessibilityLabel="Forecast results" style={styles.sectionTitle}>
+            {referenceOnly ? "Current PR reference" : `${months}-month forecast`}
+          </Text>
           {showTotal && (
             <View style={styles.totalCard}>
               <Text style={styles.totalLabel}>Estimated powerlifting total</Text>

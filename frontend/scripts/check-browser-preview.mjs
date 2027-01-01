@@ -35,12 +35,12 @@ try {
   await page.getByLabel("Bench press PR in kilograms").fill("100");
   await page.getByLabel("Deadlift PR in kilograms").fill("180");
   await page.screenshot({ path: "preview-screenshots/02-forecast.png" });
-  for (const [label, months] of [["1 mo", 1], ["6 mo", 6], ["1 year", 12]]) {
+  for (const label of ["1 mo", "6 mo", "1 year"]) {
     await page.getByRole("button", { name: label, exact: true }).click();
     await page.getByRole("button", { name: "Get prediction" }).click();
-    await page.getByText("Experimental " + months + "-month estimates").waitFor();
+    await page.getByRole("heading", { name: "Forecast results", exact: true }).waitFor();
   }
-  await page.getByText("Experimental 12-month estimates").scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "Forecast results", exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: "preview-screenshots/03-results.png" });
   await page.getByRole("button", { name: "Plan my target lifts" }).click();
   await page.getByLabel("squat target in kilograms").fill("150");

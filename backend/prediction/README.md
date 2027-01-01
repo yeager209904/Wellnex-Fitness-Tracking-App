@@ -16,6 +16,8 @@ The GitHub Actions workflow runs tests on second. A push with [train] in the com
 
 The same job trains compact forests for the browser. For each lift and month, it chooses a candidate using validation error. The browser uses the current PR as the reference if the chosen candidate fails to beat it on the held-out test. The report records separate browser results under `browser_test_by_horizon`. The workflow checks that the exported browser model matches Python before building the preview.
 
+The [evaluated model from run 52915280486](https://github.com/yeager209904/Wellnex-Fitness-Tracking-App/actions/runs/52915280486) is included in `frontend/lib/bundled-forecast.json`. Browser and Android builds can forecast on-device without a separate API. Set `EXPO_PUBLIC_FORECAST_API_URL` only when intentionally testing a hosted API. At one and six months this model uses the current PR as the reference for all three lifts. At twelve months it supplies estimates for all three lifts.
+
 Training uses data from the [OpenPowerlifting project](https://www.openpowerlifting.org/), available through its [bulk downloads](https://openpowerlifting.gitlab.io/opl-csv/bulk-csv.html). The archive SHA-256 is recorded for provenance.
 
 ## Run the API
