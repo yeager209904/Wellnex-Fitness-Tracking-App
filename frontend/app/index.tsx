@@ -30,9 +30,9 @@ export default function Home() {
   return (
     <StrengthScreen active="home" account={user ? "Profile" : "Sign in"}>
       <ImageBackground source={require("@/assets/images/strength-hero.jpg")} style={styles.hero} imageStyle={styles.heroImage}>
-        <LinearGradient colors={["transparent", "rgba(17, 18, 19, 0.48)", "#101112"]} locations={[.12, .5, .96]} style={styles.heroContent}>
+        <LinearGradient colors={["rgba(8, 20, 38, 0.08)", "rgba(13, 20, 32, 0.64)", strength.background]} locations={[.15, .58, .96]} style={styles.heroContent}>
           <Text accessibilityRole="header" style={styles.title}>Plan your{"\n"}next PR.</Text>
-          <Text style={styles.intro}>Forecast your squat, bench press, and deadlift from your current bests.</Text>
+          <Text style={styles.intro}>Forecast your next squat, bench press, and deadlift from your current PRs.</Text>
           <Pressable accessibilityRole="button" onPress={() => router.push("/predict")}
             style={({ pressed }) => [styles.cta, pressed && styles.pressed]}>
             <Text style={styles.ctaText}>Forecast my lifts</Text>
@@ -94,11 +94,11 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  hero: { minHeight: 386, justifyContent: "flex-end", borderWidth: 1, borderColor: strength.border, borderRadius: 25, overflow: "hidden" },
+  hero: { justifyContent: "flex-end", borderWidth: 1, borderColor: strength.border, borderRadius: 22, overflow: "hidden" },
   heroImage: { borderRadius: 25 },
-  heroContent: { padding: 20, paddingTop: 168, justifyContent: "flex-end" },
+  heroContent: { padding: 20, paddingTop: 135, justifyContent: "flex-end" },
   title: { color: strength.text, fontSize: 48, lineHeight: 49, letterSpacing: -2.2, fontFamily: "Rubik-Bold" },
-  intro: { color: "#e6ded7", fontSize: 15, lineHeight: 21, marginTop: 10, marginBottom: 16, maxWidth: 300 },
+  intro: { color: "#DAE8F5", fontSize: 15, lineHeight: 21, marginTop: 10, marginBottom: 16, maxWidth: 300 },
   cta: { backgroundColor: strength.accent, borderRadius: 13, minHeight: 53, paddingHorizontal: 16, gap: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   ctaText: { color: strength.ink, fontFamily: "Rubik-Bold", fontSize: 17, flexShrink: 1 },
   pressed: { opacity: 0.76 },

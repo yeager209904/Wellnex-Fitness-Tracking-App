@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.55 },
   error: { color: strength.error, backgroundColor: strength.accentSoft, borderRadius: 10, padding: 10, fontSize: 14, lineHeight: 20 },
   resultCard: { backgroundColor: strength.surface, borderColor: strength.border, borderWidth: 1, borderRadius: 14, padding: 13, gap: 8 },
-  totalCard: { backgroundColor: strength.accentSoft, borderColor: "#765046", borderWidth: 1, borderRadius: 15, padding: 15, gap: 6 },
+  totalCard: { backgroundColor: strength.accentSoft, borderColor: strength.border, borderWidth: 1, borderRadius: 15, padding: 15, gap: 6 },
   totalLabel: { color: strength.text, fontSize: 14, fontFamily: "Rubik-Medium" },
   totalAmount: { color: strength.accent, fontSize: 32, lineHeight: 37, letterSpacing: -0.5, fontFamily: "Rubik-Bold", fontVariant: ["tabular-nums"] },
   resultHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 4 },

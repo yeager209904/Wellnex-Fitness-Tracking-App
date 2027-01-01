@@ -58,6 +58,7 @@ export default function StrengthScreen({ active, account, children }: {
               <Pressable
                 key={id}
                 accessibilityRole="tab"
+                accessibilityLabel={label}
                 accessibilityState={{ selected }}
                 onPress={() => open(id)}
                 style={({ pressed }) => [styles.item, pressed && styles.pressed]}
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
   brand: { flexDirection: "row", alignItems: "center", gap: 9, minHeight: 48 },
   mark: { width: 35, height: 35, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: strength.accent },
   wordmark: { fontFamily: "Rubik-Bold", fontSize: 23, letterSpacing: -.6, color: strength.text },
-  account: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: strength.border },
+  account: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, minHeight: 44, borderRadius: 12, backgroundColor: strength.surface },
   accountText: { color: strength.text, fontFamily: "Rubik-Medium", fontSize: 13 },
   content: { width: "100%", maxWidth: 600, alignSelf: "center", paddingHorizontal: 20, paddingTop: 5, paddingBottom: 26, gap: 16 },
   dock: { borderTopWidth: 1, borderColor: strength.border, backgroundColor: strength.background },
